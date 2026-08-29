@@ -4,10 +4,10 @@ red-twine reads a page's raw HTML and finds which structural fragments repeat an
 
 ## Scope, on purpose
 
-red-twine never opens a browser and never looks at computed styles. It only sees markup. That's deliberate — it's a companion to [windtailor](../windtailor), not a replacement for it:
+red-twine never opens a browser and never looks at computed styles. It only sees markup. That's deliberate — it's a companion to [windtailor](https://github.com/cam5/windtailor), not a replacement for it:
 
 - **red-twine** answers *"does this shape recur, and does it look intentional?"* — cheap, no browser, works on any HTML from anywhere (`curl`, a saved file, a static export).
-- **windtailor** answers *"what are this one node's real rendered styles?"* — needs a live browser, tells you nothing about repetition across the page.
+- **[windtailor](https://github.com/cam5/windtailor)** answers *"what are this one node's real rendered styles?"* — needs a live browser, tells you nothing about repetition across the page.
 
 Deciding what a fragment is actually *worth* (name it as a real component vs. leave it as inline utility classes) usually wants both signals together — recurrence from red-twine, style complexity from windtailor — which is a job for whatever's orchestrating the two (a human, or an agent), not for either tool alone.
 
