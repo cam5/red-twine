@@ -1,28 +1,36 @@
 # red-twine
 
-red-twine reads raw HTML — one page, or a whole set of them — and finds which structural fragments repeat and carry their own styling. It answers one narrow question: **which parts of this markup look like a named, reusable component to whoever wrote it — as opposed to a one-off arrangement of utility classes?**
+red-twine reads raw HTML. HTML is the code that gives a document its structure. red-twine can read one document, or many documents together.
+
+red-twine looks for structural fragments in the HTML. A structural fragment is a repeated piece of markup, such as a card or a button block. red-twine looks for fragments that repeat and that carry their own styling.
+
+red-twine answers one question. Did the person who wrote this markup mean it as a named, reusable component? Or is it just a one-off group of utility classes? A utility class is a small, single-purpose CSS class, such as `px-4` or `bg-blue-500`. Developers often combine several utility classes on one element instead of giving that element a name.
 
 ## Scope, on purpose
 
-red-twine never opens a browser and never looks at computed styles. It only sees markup. That's deliberate — it's a companion to [windtailor](https://github.com/cam5/windtailor), not a replacement for it:
+red-twine never opens a browser. red-twine never looks at computed styles. A computed style is the final, rendered look of an element, after the browser applies all CSS rules to it. red-twine only reads markup — the raw HTML tags and attributes.
 
-- **red-twine** answers *"does this shape recur, and does it look intentional?"* — cheap, no browser, works on any HTML from anywhere (`curl`, a saved file, a static export).
-- **[windtailor](https://github.com/cam5/windtailor)** answers *"what are this one node's real rendered styles?"* — needs a live browser, tells you nothing about repetition across the page.
+This narrow scope is deliberate. red-twine is a companion tool to [windtailor](https://github.com/cam5/windtailor). windtailor is a separate tool. Together, the two tools answer two different questions:
 
-Deciding what a fragment is actually *worth* (name it as a real component vs. leave it as inline utility classes) usually wants both signals together — recurrence from red-twine, style complexity from windtailor — which is a job for whatever's orchestrating the two (a human, or an agent), not for either tool alone.
+- **red-twine** answers this question: does this shape repeat, and does it look intentional? red-twine is cheap to run. It needs no browser. It works on HTML from any source — a `curl` command, a saved file, or a static export of a website.
+- **[windtailor](https://github.com/cam5/windtailor)** answers this question: what are the real, rendered styles of this one element? windtailor needs a live browser. windtailor does not tell you whether a shape repeats across a document.
+
+To decide if a fragment is worth naming as a real component, you need both signals together: the recurrence signal from red-twine, and the style-complexity signal from windtailor. A human, or an agent, must combine these two signals. Neither tool makes this decision alone.
 
 ## How it decides
 
-For every element in a document (except inside `<svg>`, `<script>`, `<style>`):
+red-twine checks every element in a document. red-twine skips elements inside `<svg>`, `<script>`, and `<style>` tags. For every other element, red-twine follows four steps.
 
-1. Split its `class` attribute into "semantic" tokens (hand-authored names like `testimonial-card`) vs. "utility" tokens (Tailwind-style atomic classes like `px-4`, `bg-blue-500`), using a best-effort filter. Utility tokens are dropped — they're assembled fresh per element by design and don't indicate reuse.
-2. Group elements that share the same *set* of semantic tokens — that's strong evidence of an author-intended, reusable fragment. This grouping happens across every document being analyzed together, not just within one — a fragment that appears once each on five separate pages is exactly the kind of shared component this is meant to surface.
-3. Among elements with **no** semantic class at all, fall back to grouping by tag structure alone (`div(img,p)`) — weaker evidence, since two unrelated wrapper `<div>`s can coincidentally share a shape. Confidence leans on structural complexity to compensate, and bare leaf elements (no children) are excluded from this pass entirely.
-4. Report only groups that recur at least `--min-occurrences` times (default 2) across at least `--min-documents` distinct documents (default 1), each with a confidence score, the reasoning behind it, and a best-effort CSS selector per occurrence.
+1. red-twine splits the element's `class` attribute into two groups of tokens. A token is one class name. The first group holds semantic tokens — hand-written names such as `testimonial-card`. The second group holds utility tokens — small, single-purpose classes such as `px-4` or `bg-blue-500`. red-twine uses a best-effort filter to sort tokens into these two groups, then drops the utility tokens. Utility tokens do not show reuse, because developers assemble them fresh on each element by design.
+2. red-twine groups elements that share the same set of semantic tokens. This is strong evidence of an author-intended, reusable fragment. red-twine groups elements across every document in the analysis, not only within one document. For example, a fragment might appear once on each of five separate documents. red-twine still treats this as one shared component, because five separate uses show a real pattern.
+3. Among elements with **no** semantic class at all, red-twine falls back to grouping by tag structure alone, such as `div(img,p)`. This is weaker evidence, because two unrelated wrapper `<div>` elements can share the same shape by coincidence. To balance this weaker evidence, red-twine gives more confidence to structurally complex shapes. red-twine also excludes bare leaf elements from this step. A bare leaf element is an element with no children.
+4. red-twine reports a group only when it meets two conditions: the group must recur at least `--min-occurrences` times (default: 2), and the group must appear across at least `--min-documents` separate documents (default: 1). For each reported group, red-twine gives a confidence score, the reasoning behind that score, and a best-effort CSS selector for each occurrence. A CSS selector is a short piece of code that points to one element in a document.
 
-Confidence is a rough, tunable prior, not a verdict — the point is separating "obviously worth a name" from "needs a second look," not producing a single automatic threshold. Recurring across separate documents (rather than just within one page) is treated as extra evidence and nudges confidence up.
+A confidence score is a rough, tunable estimate, not a final verdict. The score helps you separate fragments that clearly deserve a name from fragments that need a second look. When a fragment recurs across separate documents, and not only within one document, red-twine treats this as extra evidence. This extra evidence raises the confidence score.
 
 ## Install
+
+Run these two commands in your project folder.
 
 ```sh
 npm install
@@ -30,6 +38,8 @@ npm run build
 ```
 
 ## Use
+
+Run red-twine from the command line. Here are some examples.
 
 ```sh
 red-twine page.html
@@ -43,22 +53,24 @@ red-twine "pages/**/*.html"
 cat page-a.html page-b.html | red-twine --delimiter "=========="
 ```
 
-`[input]` can be:
+The `[input]` argument accepts three kinds of values.
 
-- a **file** — analyzed on its own (reads stdin if omitted, so it composes in a pipeline)
-- a **directory** — scanned recursively for `.html`/`.htm` files, each analyzed as its own document
-- a **glob pattern** (anything that isn't an existing file or directory) — resolved, then filtered down to `.html`/`.htm` matches
+- A **file**. red-twine analyzes the file as one document. If you give no `[input]` argument, red-twine reads from stdin instead. Stdin is the standard input stream, so this lets you pipe HTML into red-twine from another command.
+- A **directory**. red-twine scans the directory, and every subfolder inside it, for files ending in `.html` or `.htm`. red-twine analyzes each matching file as its own document.
+- A **glob pattern**. A glob pattern is a filename pattern that uses wildcards, such as `pages/**/*.html`. red-twine treats the `[input]` value as a glob pattern when that value is not an existing file or directory. red-twine resolves the pattern, then keeps only the `.html` and `.htm` matches.
 
-A single file's contents, or stdin, may also hold several documents concatenated together, separated by `--delimiter` — useful for piping a batch of pages through without writing them to disk first.
+A single file, or stdin, can also hold several documents joined together. Separate each document with the `--delimiter` value. This lets you pipe a batch of documents into red-twine without saving each one to disk first.
 
-Other options:
+### Options
 
-- `--min-occurrences <n>` — minimum recurrence count to report a group (default 2).
-- `--shape-depth <n>` — how many tag levels deep to compare when there's no shared class name to match on (default 3).
-- `--min-documents <n>` — minimum number of distinct source documents a fragment must appear in to be reported (default 1).
-- `--delimiter <string>` — separator between concatenated documents in a single file or stdin (default `==========`).
+- `--min-occurrences <n>` — the minimum number of times a group must recur before red-twine reports it (default: 2).
+- `--shape-depth <n>` — how many tag levels deep red-twine compares, when no shared class name exists to match on (default: 3).
+- `--min-documents <n>` — the minimum number of separate documents a fragment must appear in before red-twine reports it (default: 1).
+- `--delimiter <string>` — the separator between joined documents in a single file or in stdin (default: `==========`).
 
-Prints a JSON report to stdout:
+### Output
+
+red-twine prints a JSON report to stdout.
 
 ```json
 {
@@ -88,4 +100,31 @@ Prints a JSON report to stdout:
 }
 ```
 
-Each `selectors` entry is usable directly as e.g. windtailor's `--selector` — run windtailor once per group (not once per occurrence) to capture that fragment's real styles. `sources` is index-aligned with `selectors`, naming which document each occurrence came from (a file path, or `stdin`/`stdin[0]`, `stdin[1]`, ... when the input was split on the delimiter).
+The report has these top-level fields.
+
+- `totalElements` — the total number of elements red-twine checked.
+- `totalDocuments` — the total number of documents red-twine analyzed.
+- `options` — the option values red-twine used for this run.
+- `groups` — the list of reported fragments.
+
+Each entry in `groups` describes one fragment, and has these fields.
+
+- `id` — a short label for the group.
+- `matchedBy` — how red-twine matched the group: by shared classes, or by shape.
+- `sharedClasses` — the semantic class names shared by every occurrence, when red-twine matched by class.
+- `tagShape` — the tag structure shared by every occurrence, such as `div(img,p)`.
+- `occurrences` — the number of times the fragment appears.
+- `selectors` — one CSS selector for each occurrence.
+- `sources` — the document that each occurrence came from.
+- `documentCount` — the number of separate documents the fragment appears in.
+- `hasOwnStyling` — whether the fragment carries its own styling.
+- `hasSemanticTag` — whether the fragment uses a semantic HTML tag.
+- `descendantElementCount` — the number of elements nested inside the fragment, at any depth, not only its direct children.
+- `confidence` — the confidence score for this group.
+- `reasoning` — a plain-language explanation of the score.
+
+The `selectors` list and the `sources` list are index-aligned. This means the selector at position 1 and the source at position 1 describe the same occurrence, and the same is true at every other position.
+
+You can use each `selectors` entry directly — for example, pass it to windtailor's `--selector` option. Run windtailor once per group, not once per occurrence, to capture that fragment's real styles.
+
+Each entry in `sources` names the document that one occurrence came from. This is usually a file path. When the input came from stdin and used the delimiter, the entry is `stdin` for a single document, or `stdin[0]`, `stdin[1]`, and so on, for multiple documents.
