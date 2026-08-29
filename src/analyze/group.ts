@@ -6,7 +6,25 @@ function average(values: number[]): number {
 }
 
 function clamp01(n: number): number {
-  return Math.max(0, Math.min(1, n));
+  const clamped = Math.max(0, Math.min(1, n));
+  return Math.round(clamped * 100) / 100;
+}
+
+/** The tag shape shared by the most members — representative even when members don't all agree. */
+function mostCommonTagShape(members: Candidate[]): string {
+  const counts = new Map<string, number>();
+  for (const m of members) {
+    counts.set(m.tagShape, (counts.get(m.tagShape) ?? 0) + 1);
+  }
+  let best = members[0].tagShape;
+  let bestCount = 0;
+  for (const [shape, count] of counts) {
+    if (count > bestCount) {
+      best = shape;
+      bestCount = count;
+    }
+  }
+  return best;
 }
 
 /**
@@ -16,18 +34,24 @@ function clamp01(n: number): number {
  * classes are filtered out before grouping (see classNames.ts) — anything left over was written
  * on purpose.
  */
-function buildGroup(id: string, matchedBy: "class" | "shape", sharedClasses: string[], tagShape: string, members: Candidate[]): FragmentGroup {
+function buildGroup(id: string, matchedBy: "class" | "shape", sharedClasses: string[], members: Candidate[]): FragmentGroup {
   const occurrences = members.length;
   const hasOwnStyling = members.every((m) => m.hasOwnStyling);
   const hasSemanticTag = members.every((m) => m.hasSemanticTag);
   const descendantElementCount = average(members.map((m) => m.descendantElementCount));
   const documentCount = new Set(members.map((m) => m.source)).size;
+  const tagShape = mostCommonTagShape(members);
+  const distinctTagShapes = new Set(members.map((m) => m.tagShape)).size;
   const reasoning: string[] = [];
   let confidence: number;
 
   if (matchedBy === "class") {
     confidence = 0.85;
     reasoning.push(`${occurrences} occurrences share the class "${sharedClasses.join(" ")}"`);
+    if (distinctTagShapes > 1) {
+      confidence -= 0.2;
+      reasoning.push(`occurrences don't share one tag structure (${distinctTagShapes} distinct shapes) — likely a generic utility class applied to different kinds of elements rather than one component`);
+    }
   } else {
     confidence = 0.45;
     reasoning.push(`${occurrences} occurrences share the same tag structure ("${tagShape}") but no common class name`);
@@ -62,6 +86,7 @@ function buildGroup(id: string, matchedBy: "class" | "shape", sharedClasses: str
     hasOwnStyling,
     hasSemanticTag,
     descendantElementCount,
+    distinctTagShapes,
     confidence: clamp01(confidence),
     reasoning,
   };
@@ -95,13 +120,13 @@ export function groupCandidates(candidates: Candidate[], options: AnalysisOption
   for (const [key, members] of classGroups) {
     if (members.length < options.minOccurrences) continue;
     if (new Set(members.map((m) => m.source)).size < options.minDocuments) continue;
-    groups.push(buildGroup(`class:${key}`, "class", key.split(" "), members[0].tagShape, members));
+    groups.push(buildGroup(`class:${key}`, "class", key.split(" "), members));
   }
 
   for (const [shape, members] of shapeGroups) {
     if (members.length < options.minOccurrences) continue;
     if (new Set(members.map((m) => m.source)).size < options.minDocuments) continue;
-    groups.push(buildGroup(`shape:${shape}`, "shape", [], shape, members));
+    groups.push(buildGroup(`shape:${shape}`, "shape", [], members));
   }
 
   return groups.sort((a, b) => b.confidence - a.confidence || b.occurrences - a.occurrences);

@@ -24,6 +24,7 @@ red-twine checks every element in a document. red-twine skips elements inside `<
 1. red-twine splits the element's `class` attribute into two groups of tokens. A token is one class name. The first group holds semantic tokens — hand-written names such as `testimonial-card`. The second group holds utility tokens — small, single-purpose classes such as `px-4` or `bg-blue-500`. red-twine uses a best-effort filter to sort tokens into these two groups, then drops the utility tokens. Utility tokens do not show reuse, because developers assemble them fresh on each element by design.
 2. red-twine groups elements that share the same set of semantic tokens. This is strong evidence of an author-intended, reusable fragment. red-twine groups elements across every document in the analysis, not only within one document. For example, a fragment might appear once on each of five separate documents. red-twine still treats this as one shared component, because five separate uses show a real pattern.
 3. Among elements with **no** semantic class at all, red-twine falls back to grouping by tag structure alone, such as `div(img,p)`. This is weaker evidence, because two unrelated wrapper `<div>` elements can share the same shape by coincidence. To balance this weaker evidence, red-twine gives more confidence to structurally complex shapes. red-twine also excludes bare leaf elements from this step. A bare leaf element is an element with no children.
+   A shared class name does not always mean a shared structure. Some semantic class names are generic, hand-written utility classes, such as a typography class applied to both a heading and a paragraph. When red-twine finds several different tag structures under one shared class, it lowers the confidence score for that group, since a real reusable component usually has one consistent structure.
 4. red-twine reports a group only when it meets two conditions: the group must recur at least `--min-occurrences` times (default: 2), and the group must appear across at least `--min-documents` separate documents (default: 1). For each reported group, red-twine gives a confidence score, the reasoning behind that score, and a best-effort CSS selector for each occurrence. A CSS selector is a short piece of code that points to one element in a document.
 
 A confidence score is a rough, tunable estimate, not a final verdict. The score helps you separate fragments that clearly deserve a name from fragments that need a second look. When a fragment recurs across separate documents, and not only within one document, red-twine treats this as extra evidence. This extra evidence raises the confidence score.
@@ -90,6 +91,7 @@ red-twine prints a JSON report to stdout.
       "hasOwnStyling": true,
       "hasSemanticTag": false,
       "descendantElementCount": 2,
+      "distinctTagShapes": 1,
       "confidence": 0.95,
       "reasoning": [
         "3 occurrences share the class \"testimonial-card\"",
@@ -120,6 +122,7 @@ Each entry in `groups` describes one fragment, and has these fields.
 - `hasOwnStyling` — whether the fragment carries its own styling.
 - `hasSemanticTag` — whether the fragment uses a semantic HTML tag.
 - `descendantElementCount` — the number of elements nested inside the fragment, at any depth, not only its direct children.
+- `distinctTagShapes` — the number of different tag structures found among the occurrences. A value of 1 means every occurrence has the same structure. A value above 1, for a class match, is a warning sign: it usually means the shared class is a generic utility class, not one true component.
 - `confidence` — the confidence score for this group.
 - `reasoning` — a plain-language explanation of the score.
 

@@ -106,3 +106,30 @@ test("--min-documents filters out fragments that don't recur across enough disti
 
   assert.deepEqual(groups, []);
 });
+
+test("distinctTagShapes is 1 and tagShape is accurate when a class-matched group's occurrences all share one structure", () => {
+  const members = [1, 2, 3].map((n) => candidate({ selector: `div:nth-child(${n})`, semanticClasses: ["card"], tagShape: "div(img,p)" }));
+
+  const groups = groupCandidates(members, OPTIONS);
+
+  assert.equal(groups[0].distinctTagShapes, 1);
+  assert.equal(groups[0].tagShape, "div(img,p)");
+});
+
+test("a class shared by structurally different elements (e.g. a generic utility class) is reported with the correct tagShape mix and a confidence penalty", () => {
+  // Mirrors a real bug: class="h4" applied to both <h3 class="h4"> and <p class="h4"> elements.
+  const members = [
+    candidate({ selector: "h3:nth-child(1)", tag: "h3", semanticClasses: ["h4"], tagShape: "h3" }),
+    candidate({ selector: "h3:nth-child(2)", tag: "h3", semanticClasses: ["h4"], tagShape: "h3" }),
+    candidate({ selector: "p:nth-child(3)", tag: "p", semanticClasses: ["h4"], tagShape: "p" }),
+  ];
+  const consistent = [1, 2, 3].map((n) => candidate({ selector: `div:nth-child(${n})`, semanticClasses: ["card"], tagShape: "div(img,p)" }));
+
+  const groups = groupCandidates(members, OPTIONS);
+  const consistentGroups = groupCandidates(consistent, OPTIONS);
+
+  assert.equal(groups[0].distinctTagShapes, 2);
+  assert.equal(groups[0].tagShape, "h3", "should report the most common shape, not just the first member's");
+  assert.ok(groups[0].confidence < consistentGroups[0].confidence, "an inconsistent class match should score below a consistent one");
+  assert.ok(groups[0].reasoning.some((r) => r.includes("distinct shapes")));
+});

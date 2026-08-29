@@ -11,7 +11,7 @@ export interface FragmentGroup {
   matchedBy: "class" | "shape";
   /** The class token(s) every occurrence shares. Empty for shape-only matches. */
   sharedClasses: string[];
-  /** Structural tag skeleton shared by every occurrence, e.g. "div(img,div(p,span))". */
+  /** Structural tag skeleton of the most common occurrence, e.g. "div(img,div(p,span))" — for class matches, occurrences aren't guaranteed to share one shape (see distinctTagShapes). */
   tagShape: string;
   occurrences: number;
   /** Best-effort CSS selector for each occurrence, usable directly as e.g. windtailor's --selector. */
@@ -26,6 +26,8 @@ export interface FragmentGroup {
   hasSemanticTag: boolean;
   /** Descendant element count of a representative occurrence — a rough complexity proxy. */
   descendantElementCount: number;
+  /** Number of distinct tag shapes among occurrences. 1 means every occurrence shares one structure; >1 for a class match means the shared class name is applied to structurally different elements (e.g. a generic utility class), which weakens the case for a single reusable component. */
+  distinctTagShapes: number;
   /** 0-1 rough confidence this is a real, author-intended reusable fragment rather than coincidence. */
   confidence: number;
   reasoning: string[];
