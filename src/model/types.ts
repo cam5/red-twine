@@ -16,6 +16,10 @@ export interface FragmentGroup {
   occurrences: number;
   /** Best-effort CSS selector for each occurrence, usable directly as e.g. windtailor's --selector. */
   selectors: string[];
+  /** Source document each occurrence came from (file path, or e.g. "stdin[0]"), index-aligned with selectors. */
+  sources: string[];
+  /** Number of distinct source documents this fragment appears in — recurring across separate pages is stronger evidence than repeating within one. */
+  documentCount: number;
   /** True if every occurrence carries a class, inline style, or id — some styling hook of its own, not just a bare structural wrapper. */
   hasOwnStyling: boolean;
   /** True if every occurrence uses a semantic tag (nav, article, button, ...). */
@@ -32,10 +36,14 @@ export interface AnalysisOptions {
   minOccurrences: number;
   /** How many levels deep to compare tag structure when there's no shared class name to match on. */
   shapeDepth: number;
+  /** Minimum number of distinct source documents a fragment must appear in to be reported at all. */
+  minDocuments: number;
 }
 
 export interface AnalysisReport {
   totalElements: number;
+  /** Number of distinct source documents analyzed. */
+  totalDocuments: number;
   options: AnalysisOptions;
   groups: FragmentGroup[];
 }

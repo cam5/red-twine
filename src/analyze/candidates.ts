@@ -5,6 +5,8 @@ import { descendantElementCount, isSemanticTag, selectorPath, tagShape } from ".
 
 export interface Candidate {
   selector: string;
+  /** Source document this candidate came from (file path, or e.g. "stdin[0]"). */
+  source: string;
   tag: string;
   semanticClasses: string[];
   tagShape: string;
@@ -16,7 +18,7 @@ export interface Candidate {
 /** Non-content subtrees whose internal markup (svg paths, script/style bodies) is noise, not candidate fragments. */
 const EXCLUDED_SUBTREE_ROOTS = "svg, script, style, noscript, template";
 
-export function collectCandidates($: CheerioAPI, shapeDepth: number): Candidate[] {
+export function collectCandidates($: CheerioAPI, shapeDepth: number, source: string): Candidate[] {
   const excluded = new Set<Element>();
   $(EXCLUDED_SUBTREE_ROOTS).each((_, node) => {
     const el = node as Element;
@@ -40,6 +42,7 @@ export function collectCandidates($: CheerioAPI, shapeDepth: number): Candidate[
     const $el = $(el);
     candidates.push({
       selector: selectorPath($, el),
+      source,
       tag,
       semanticClasses: semanticClassTokens($el.attr("class")),
       tagShape: tagShape($, el, shapeDepth),

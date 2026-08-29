@@ -21,6 +21,7 @@ function buildGroup(id: string, matchedBy: "class" | "shape", sharedClasses: str
   const hasOwnStyling = members.every((m) => m.hasOwnStyling);
   const hasSemanticTag = members.every((m) => m.hasSemanticTag);
   const descendantElementCount = average(members.map((m) => m.descendantElementCount));
+  const documentCount = new Set(members.map((m) => m.source)).size;
   const reasoning: string[] = [];
   let confidence: number;
 
@@ -44,6 +45,11 @@ function buildGroup(id: string, matchedBy: "class" | "shape", sharedClasses: str
     reasoning.push("every occurrence uses a semantic HTML tag");
   }
 
+  if (documentCount > 1) {
+    confidence += 0.1;
+    reasoning.push(`recurs across ${documentCount} separate documents, not just repetition within one page`);
+  }
+
   return {
     id,
     matchedBy,
@@ -51,6 +57,8 @@ function buildGroup(id: string, matchedBy: "class" | "shape", sharedClasses: str
     tagShape,
     occurrences,
     selectors: members.map((m) => m.selector),
+    sources: members.map((m) => m.source),
+    documentCount,
     hasOwnStyling,
     hasSemanticTag,
     descendantElementCount,
@@ -86,11 +94,13 @@ export function groupCandidates(candidates: Candidate[], options: AnalysisOption
 
   for (const [key, members] of classGroups) {
     if (members.length < options.minOccurrences) continue;
+    if (new Set(members.map((m) => m.source)).size < options.minDocuments) continue;
     groups.push(buildGroup(`class:${key}`, "class", key.split(" "), members[0].tagShape, members));
   }
 
   for (const [shape, members] of shapeGroups) {
     if (members.length < options.minOccurrences) continue;
+    if (new Set(members.map((m) => m.source)).size < options.minDocuments) continue;
     groups.push(buildGroup(`shape:${shape}`, "shape", [], shape, members));
   }
 

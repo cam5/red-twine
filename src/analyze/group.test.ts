@@ -4,11 +4,12 @@ import { groupCandidates } from "./group.js";
 import type { Candidate } from "./candidates.js";
 import type { AnalysisOptions } from "../model/types.js";
 
-const OPTIONS: AnalysisOptions = { minOccurrences: 2, shapeDepth: 3 };
+const OPTIONS: AnalysisOptions = { minOccurrences: 2, shapeDepth: 3, minDocuments: 1 };
 
 function candidate(overrides: Partial<Candidate>): Candidate {
   return {
     selector: "div:nth-child(1)",
+    source: "doc",
     tag: "div",
     semanticClasses: [],
     tagShape: "div",
@@ -76,4 +77,32 @@ test("sorts groups by confidence, highest first", () => {
   const groups = groupCandidates([...weak, ...strong], OPTIONS);
 
   assert.equal(groups[0].matchedBy, "class");
+});
+
+test("documentCount reflects the number of distinct sources, not raw occurrence count", () => {
+  const members = ["a.html", "a.html", "b.html"].map((source, i) => candidate({ selector: `div:nth-child(${i})`, source, semanticClasses: ["card"] }));
+
+  const groups = groupCandidates(members, OPTIONS);
+
+  assert.equal(groups[0].occurrences, 3);
+  assert.equal(groups[0].documentCount, 2);
+  assert.deepEqual(groups[0].sources, ["a.html", "a.html", "b.html"]);
+});
+
+test("a fragment recurring across separate documents gets a confidence bonus over the same count within one document", () => {
+  const acrossDocs = ["a.html", "b.html"].map((source, i) => candidate({ selector: `div:nth-child(${i})`, source, semanticClasses: ["card"] }));
+  const withinOneDoc = [1, 2].map((n) => candidate({ selector: `div:nth-child(${n})`, semanticClasses: ["card"] }));
+
+  const acrossGroup = groupCandidates(acrossDocs, OPTIONS)[0];
+  const withinGroup = groupCandidates(withinOneDoc, OPTIONS)[0];
+
+  assert.ok(acrossGroup.confidence > withinGroup.confidence);
+});
+
+test("--min-documents filters out fragments that don't recur across enough distinct sources", () => {
+  const members = [1, 2, 3].map((n) => candidate({ selector: `div:nth-child(${n})`, semanticClasses: ["card"] }));
+
+  const groups = groupCandidates(members, { ...OPTIONS, minDocuments: 2 });
+
+  assert.deepEqual(groups, []);
 });

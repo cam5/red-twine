@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyzeHtml } from "./analyze.js";
+import { analyzeHtml, analyzeDocuments, DEFAULT_ANALYSIS_OPTIONS } from "./analyze.js";
 
 const PAGE = `
 <html>
@@ -81,4 +81,24 @@ test("every reported selector is non-empty and starts from a stable root", () =>
       assert.ok(selector.length > 0);
     }
   }
+});
+
+test("notices a fragment that only recurs across separate documents, not within any single one", () => {
+  const pageA = `<div class="pricing-tier"><h3>Basic</h3><p>$9/mo</p></div>`;
+  const pageB = `<div class="pricing-tier"><h3>Pro</h3><p>$29/mo</p></div>`;
+
+  const report = analyzeDocuments(
+    [
+      { source: "a.html", html: pageA },
+      { source: "b.html", html: pageB },
+    ],
+    DEFAULT_ANALYSIS_OPTIONS,
+  );
+
+  const tier = report.groups.find((g) => g.id === "class:pricing-tier");
+  assert.ok(tier, "expected a pricing-tier group aggregated across both documents");
+  assert.equal(tier!.occurrences, 2);
+  assert.equal(tier!.documentCount, 2);
+  assert.deepEqual(tier!.sources, ["a.html", "b.html"]);
+  assert.equal(report.totalDocuments, 2);
 });
