@@ -1,0 +1,28 @@
+{
+  "name": "red-twine",
+  "version": "0.1.0",
+  "description": "Given raw HTML, find which structural fragments recur and carry their own styling — candidates for a named, reusable component instead of one-off utility classes.",
+  "type": "module",
+  "bin": {
+    "red-twine": "./dist/cli.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "test": "node --test --import tsx \"src/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "cheerio": "^1.0.0",
+    "commander": "^14.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}
